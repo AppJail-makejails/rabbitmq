@@ -1,36 +1,157 @@
 # RabbitMQ
 
-RabbitMQ is an open-source message-broker software (sometimes called message-oriented middleware) that originally implemented the Advanced Message Queuing Protocol (AMQP) and has since been extended with a plug-in architecture to support Streaming Text Oriented Messaging Protocol (STOMP), MQ Telemetry Transport (MQTT), and other protocols.
+RabbitMQ is open source message broker software (sometimes called message-oriented middleware) that implements the Advanced Message Queuing Protocol (AMQP). The RabbitMQ server is written in the Erlang programming language and is built on the Open Telecom Platform framework for clustering and failover. Client libraries to interface with the broker are available for all major programming languages.
 
 wikipedia.org/wiki/RabbitMQ
 
-<img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/RabbitMQ_logo.svg/1024px-RabbitMQ_logo.svg.png" width="80%" height="auto">
+<img src="https://raw.githubusercontent.com/docker-library/docs/81187b7b50f5af5bdb64d75882f4d9c782ad52c3/rabbitmq/logo.png" width="30%" height="auto" alt="RabbitMQ logo">
 
 ## How to use this Makejail
 
-```sh
-appjail makejail \
-    -j rabbitmq \
-    -f gh+AppJail-makejails/rabbitmq \
+### Running the daemon
+
+One of the important things to note about RabbitMQ is that it stores data based on what it calls the "Node Name", which defaults to the hostname. If you want to use a hostname other than the one provided by AppJail, you can configure a custom one in an `appjail-template(5)` file.
+
+```console
+$ cp /usr/local/share/appjail/files/default_template.conf template.conf
+$ chmod +w template.conf
+$ appjail-config set -t template.conf host.hostname=my-rabbit
+$ appjail oci run -Pd \
+    -o overwrite=force \
     -o virtualnet=":<random> default" \
-    -o nat
+    -o nat \
+    -o template=template.conf \
+    ghcr.io/appjail-makejails/rabbitmq some-rabbit
+...
+[00:00:33] [ info  ] [some-rabbit] Detached: pid:76709, log:jails/some-rabbit/container/2026-08-11.log
 ```
 
-### Arguments
+This will start a RabbitMQ container listening on the default port of 5672. If you give that a minute, then do `appjail logs read jails/some-rabbit/container/2026-08-11.log`, you'll see in the output a block similar to:
 
-* `rabbitmq_tag` (default: `14.3`): See [#tags](#tags).
-* `rabbitmq_ajspec` (default: `gh+AppJail-makejails/rabbitmq`): Entry point where the `appjail-ajspec(5)` file is located.
+```
+  Starting broker...2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>
+2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>  node           : rabbit@my-rabbit
+2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>  home dir       : /var/db/rabbitmq
+2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>  config file(s) : /usr/local/etc/rabbitmq/conf.d/10-defaults.conf
+2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>                 : /usr/local/etc/rabbitmq/conf.d/20-management_agent.disable_metrics_colle
+ctor.conf
+2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>  log(s)         : <stdout>
+2026-08-11 18:50:14.834947-04:00 [info] <0.208.0>  data dir       : /var/db/rabbitmq/mnesia/rabbit@my-rabbit
+```
+
+Note the `data dir` there, especially that it has my "Node Name" appended to the end for the file storage. This image makes all of `/var/db/rabbitmq` a volume by default.
+
+#### Environment variables
+
+**WARNING**: As of RabbitMQ 3.9, all of the OCI-specific variables listed below are deprecated and no longer used. Please use a configuration file instead; visit [rabbitmq.com/configure](https://www.rabbitmq.com/configure.html) to learn more about the configuration file.
+
+```
+# Unavailable in 3.9 and up
+RABBITMQ_DEFAULT_PASS_FILE
+RABBITMQ_DEFAULT_USER_FILE
+RABBITMQ_MANAGEMENT_SSL_CACERTFILE
+RABBITMQ_MANAGEMENT_SSL_CERTFILE
+RABBITMQ_MANAGEMENT_SSL_DEPTH
+RABBITMQ_MANAGEMENT_SSL_FAIL_IF_NO_PEER_CERT
+RABBITMQ_MANAGEMENT_SSL_KEYFILE
+RABBITMQ_MANAGEMENT_SSL_VERIFY
+RABBITMQ_SSL_CACERTFILE
+RABBITMQ_SSL_CERTFILE
+RABBITMQ_SSL_DEPTH
+RABBITMQ_SSL_FAIL_IF_NO_PEER_CERT
+RABBITMQ_SSL_KEYFILE
+RABBITMQ_SSL_VERIFY
+RABBITMQ_VM_MEMORY_HIGH_WATERMARK
+```
+
+#### Setting default user and password
+
+**TODO**
+
+#### Setting default vhost
+
+**TODO**
+
+#### Memory Limits
+
+In AppJail, you can set [limits](https://appjail.readthedocs.io/en/latest/limits/), and in this case, one for `vmemoryuse`.
+
+```console
+$ appjail oci run -Pd \
+    -o overwrite=force \
+    -o virtualnet=":<random> default" \
+    -o nat \
+    -o template=template.conf \
+    -o limits="vmemoryuse:deny=4g" \
+    ghcr.io/appjail-makejails/rabbitmq some-rabbit
+```
+
+However, unlike Linux, where RabbitMQ could calculate `vm_memory_high_watermark.absolute` (described under [Memory Alarms](https://www.rabbitmq.com/memory.html)) using cgroups, there is no equivalent in FreeBSD, so this parameter must be set explicitly.
+
+```console
+$ appjail oci run -Pd \
+    -o overwrite=force \
+    -o virtualnet=":<random> default" \
+    -o nat \
+    -o template=template.conf \
+    -o limits="vmemoryuse:deny=5g" \
+    -o fstab="$PWD/30-high_watermark.conf usr/local/etc/rabbitmq/conf.d/30-high_watermark.conf" \
+    ghcr.io/appjail-makejails/rabbitmq some-rabbit
+$ appjail oci exec -u noroot some-rabbit rabbitmqctl status | grep -Ee "^Memory high watermark setting: "
+Memory high watermark setting: 4.295 gb, computed to: 4.295 gb
+```
+
+**30-high_watermark.conf**:
+
+```
+vm_memory_high_watermark.absolute = 4Gi
+```
+
+#### Erlang Cookie
+
+See the [RabbitMQ "Clustering Guide"](https://www.rabbitmq.com/clustering.html#erlang-cookie) for more information about cookies and why they're necessary. For setting a consistent cookie (especially useful for clustering but also for remote/cross-container administration via `rabbitmqctl`), provide a cookie file (default location of `/var/db/rabbitmq/.erlang.cookie`).
+
+#### Management Plugin
+
+**TODO**
+
+#### Enabling Plugins
+
+**TODO**
+
+#### Additional Configuration
+
+If configuration is required, it is recommended to supply an appropriate `/usr/local/etc/rabbitmq/rabbitmq.conf` file (see [the "Configuration File(s)" section of the RabbitMQ documentation for more details](https://www.rabbitmq.com/configure.html#configuration-files)), for example via nullfs-mount, or a short `Containerfile` with a `COPY` instruction.
+
+Alternatively, it is possible to use the `RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS` environment variable, whose syntax is described [in section 7.8 ("Configuring an Application") of the Erlang OTP Design Principles User's Guide](http://erlang.org/doc/design_principles/applications.html#id81887) (the appropriate value for `-ApplName` is `-rabbit`), this method requires a slightly different reproduction of its equivalent entry in `rabbitmq.conf`. For example, configuring [`channel_max`](https://www.rabbitmq.com/configure.html#config-items) would look something like `-e RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS="-rabbit channel_max 4007"`. Where the space between the variable `channel_max` and its value `4007` correctly becomes a comma when translated in the environment.
+
+### Arguments (stage: build)
+
+* `rabbitmq_from` (default: `ghcr.io/appjail-makejails/rabbitmq`): Location of OCI image. See also [OCI Configuration](#oci-configuration).
+* `rabbitmq_tag` (default: `latest`): OCI image tag. See also [OCI Configuration](#oci-configuration).
+
+### Environment (OCI image)
+
+* `PGID` (default: `1000`): Equivalent to `PUID` but for the Process Group ID.
+* `PUID` (default: `1000`): Process User ID for the container's main process, allowing you to match the owner of files written to mounted host volumes to your host system's user. Writable volumes are changed based on this environment variable.
 
 ### Volumes
 
-| Name           | Owner | Group | Perm  | Type | Mountpoint          |
-| -------------- | ----- | ----- | ----- | ---- | ------------------- |
-| `rabbitmq-db`  | `135` | `135` | `750` |  -   | `/var/db/rabbitmq`  |
-| `rabbitmq-log` | `135` | `135` | `750` |  -   | `/var/log/rabbitmq` |
+| Name | Owner | Group | Perm | Type | Mountpoint |
+| --- | --- | --- | --- | --- | --- |
+| appjail-0995930755-var_db_rabbitmq | `${PUID}` | `${PGID}` | - | - | /var/db/rabbitmq |
 
-## Tags
+## OCI Configuration
 
-| Tag     | Arch    | Version        | Type   |
-| ------- | ------- | -------------- | ------ |
-| `14.3`  | `amd64` | `14.3-RELEASE` | `thin` |
-| `15`  | `amd64` | `15` | `thin` |
+```yaml
+build:
+  variants:
+    - tag: 15.1
+      containerfile: Containerfile
+      aliases: ["latest"]
+      default: true
+      args:
+        FREEBSD_RELEASE: "15.1"
+        NO_PKGCLEAN: "1"
+      cache_dirs: ["pkgcache0:/var/cache/pkg"]
+```

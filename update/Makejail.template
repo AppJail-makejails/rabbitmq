@@ -1,9 +1,0 @@
-INCLUDE options/options.makejail
-
-ARG rabbitmq_tag=%%TAG1%%
-ARG rabbitmq_ajspec=gh+AppJail-makejails/rabbitmq
-
-FROM --entrypoint "${rabbitmq_ajspec}" rabbitmq:${rabbitmq_tag}
-
-SYSRC rabbitmq_enable=YES
-SERVICE rabbitmq start

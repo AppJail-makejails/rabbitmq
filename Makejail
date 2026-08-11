@@ -1,9 +1,6 @@
-INCLUDE options/options.makejail
+ARG rabbitmq_from=ghcr.io/appjail-makejails/rabbitmq
+ARG rabbitmq_tag=latest
 
-ARG rabbitmq_tag=14.3
-ARG rabbitmq_ajspec=gh+AppJail-makejails/rabbitmq
-
-FROM --entrypoint "${rabbitmq_ajspec}" rabbitmq:${rabbitmq_tag}
-
-SYSRC rabbitmq_enable=YES
-SERVICE rabbitmq start
+OPTION container=boot
+OPTION overwrite=force
+OPTION from=${rabbitmq_from}:${rabbitmq_tag}
