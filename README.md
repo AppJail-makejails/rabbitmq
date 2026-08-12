@@ -66,11 +66,36 @@ RABBITMQ_VM_MEMORY_HIGH_WATERMARK
 
 #### Setting default user and password
 
-**TODO**
+If you wish to change the default username and password of `guest` / `guest`, you can do so with the `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS` environmental variables. These variables were available previously in the docker-specific entrypoint shell script but are now available in RabbitMQ directly.
+
+```console
+$ appjail oci run -Pd \
+    -o overwrite=force \
+    -o virtualnet=":<random> default" \
+    -o nat \
+    -o template=template.conf \
+    -o expose="15672" \
+    -o expose="5672" \
+    -e RABBITMQ_DEFAULT_USER=user \
+    -e RABBITMQ_DEFAULT_PASS=password \
+    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+```
+
+You can then go to `http://some-rabbit:15672` (from the same host) or `http://host-ip:15672` (from external hosts) in a browser and use `user`/`password` to gain access to the [management UI](https://www.rabbitmq.com/docs/management).
 
 #### Setting default vhost
 
-**TODO**
+If you wish to change the default vhost, you can do so with the `RABBITMQ_DEFAULT_VHOST` environmental variables:
+
+```console
+$ appjail oci run -Pd \
+    -o overwrite=force \
+    -o virtualnet=":<random> default" \
+    -o nat \
+    -o template=template.conf \
+    -e RABBITMQ_DEFAULT_VHOST=my_vhost \
+    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+```
 
 #### Memory Limits
 
@@ -113,11 +138,47 @@ See the [RabbitMQ "Clustering Guide"](https://www.rabbitmq.com/clustering.html#e
 
 #### Management Plugin
 
-**TODO**
+There is a second set of tags provided with the [management plugin](https://www.rabbitmq.com/management.html) installed and enabled by default, which is available on the standard management port of 15672, with the default username and password of `guest` / `guest`:
+
+```console
+$ appjail oci run -Pd \
+    -o overwrite=force \
+    -o virtualnet=":<random> default" \
+    -o nat \
+    -o template=template.conf \
+    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+```
+
+You can access it by visiting `http://some-rabbit:15672` in a browser or, if you need access outside the host, on port 8080:
+
+```console
+$ appjail oci run -Pd \
+    -o overwrite=force \
+    -o virtualnet=":<random> default" \
+    -o nat \
+    -o template=template.conf \
+    -o expose="8080:15672" \
+    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+```
+
+You can then go to `http://some-rabbit:15672` (from the same host) or `http://host-ip:8080` (from external hosts) in a browser.
 
 #### Enabling Plugins
 
-**TODO**
+Creating a Dockerfile will have them enabled at runtime. To see the full list of plugins present on the image `rabbitmq-plugins list`.
+
+```dockerfile
+FROM ghcr.io/appjail-makejails/rabbitmq:15.1-management
+RUN rabbitmq-plugins enable --offline rabbitmq_mqtt rabbitmq_federation_management rabbitmq_stomp
+```
+
+You can also mount a file at `/usr/local/etc/rabbitmq/enabled_plugins` with contents as an erlang list of atoms ending with a period.
+
+Example `enabled_plugins`:
+
+```
+[rabbitmq_federation_management,rabbitmq_management,rabbitmq_mqtt,rabbitmq_stomp].
+```
 
 #### Additional Configuration
 
@@ -150,6 +211,12 @@ build:
       containerfile: Containerfile
       aliases: ["latest"]
       default: true
+      args:
+        FREEBSD_RELEASE: "15.1"
+        NO_PKGCLEAN: "1"
+      cache_dirs: ["pkgcache0:/var/cache/pkg"]
+    - tag: 15.1-management
+      containerfile: Containerfile.management
       args:
         FREEBSD_RELEASE: "15.1"
         NO_PKGCLEAN: "1"

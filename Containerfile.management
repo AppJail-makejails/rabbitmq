@@ -1,0 +1,31 @@
+ARG FREEBSD_RELEASE
+
+FROM ghcr.io/appjail-makejails/rabbitmq:${FREEBSD_RELEASE}
+
+ARG NO_PKGCLEAN
+
+LABEL org.opencontainers.image.title="RabbitMQ" \
+    org.opencontainers.image.description="RabbitMQ is an open source multi-protocol messaging broker" \
+    org.opencontainers.image.source="https://github.com/AppJail-makejails/rabbitmq" \
+    org.opencontainers.image.url="https://github.com/AppJail-makejails/rabbitmq" \
+    org.opencontainers.image.vendor="DtxdF" \
+    org.opencontainers.image.authors="Jesús Daniel Colmenares Oviedo <dtxdf@disroot.org>"
+
+RUN set -eux; \
+    \
+    rabbitmq-plugins enable --offline rabbitmq_management; \
+# make sure the metrics collector is re-enabled (disabled in the base image for Prometheus-style metrics by default)
+    rm -f /usr/local/etc/rabbitmq/conf.d/20-management_agent.disable_metrics_collector.conf
+
+RUN set -xe; \
+    \
+    pkg update; \
+    pkg install -U rabbitmqadmin; \
+    \
+    if [ -z "${NO_PKGCLEAN}" ]; then \
+        pkg clean -a; \
+        rm -rf /var/cache/pkg/*; \
+    fi; \
+    rm -rf /var/db/pkg/repos/*
+
+EXPOSE 15671 15672
