@@ -78,7 +78,7 @@ $ appjail oci run -Pd \
     -o expose="5672" \
     -e RABBITMQ_DEFAULT_USER=user \
     -e RABBITMQ_DEFAULT_PASS=password \
-    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+    ghcr.io/appjail-makejails/rabbitmq:15.2-management some-rabbit
 ```
 
 You can then go to `http://some-rabbit:15672` (from the same host) or `http://host-ip:15672` (from external hosts) in a browser and use `user`/`password` to gain access to the [management UI](https://www.rabbitmq.com/docs/management).
@@ -94,7 +94,7 @@ $ appjail oci run -Pd \
     -o nat \
     -o template=template.conf \
     -e RABBITMQ_DEFAULT_VHOST=my_vhost \
-    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+    ghcr.io/appjail-makejails/rabbitmq:15.2-management some-rabbit
 ```
 
 #### Memory Limits
@@ -146,7 +146,7 @@ $ appjail oci run -Pd \
     -o virtualnet=":<random> default" \
     -o nat \
     -o template=template.conf \
-    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+    ghcr.io/appjail-makejails/rabbitmq:15.2-management some-rabbit
 ```
 
 You can access it by visiting `http://some-rabbit:15672` in a browser or, if you need access outside the host, on port 8080:
@@ -158,7 +158,7 @@ $ appjail oci run -Pd \
     -o nat \
     -o template=template.conf \
     -o expose="8080:15672" \
-    ghcr.io/appjail-makejails/rabbitmq:15.1-management some-rabbit
+    ghcr.io/appjail-makejails/rabbitmq:15.2-management some-rabbit
 ```
 
 You can then go to `http://some-rabbit:15672` (from the same host) or `http://host-ip:8080` (from external hosts) in a browser.
@@ -168,7 +168,7 @@ You can then go to `http://some-rabbit:15672` (from the same host) or `http://ho
 Creating a Containerfile will have them enabled at runtime. To see the full list of plugins present on the image `rabbitmq-plugins list`.
 
 ```dockerfile
-FROM ghcr.io/appjail-makejails/rabbitmq:15.1-management
+FROM ghcr.io/appjail-makejails/rabbitmq:15.2-management
 RUN rabbitmq-plugins enable --offline rabbitmq_mqtt rabbitmq_federation_management rabbitmq_stomp
 ```
 
@@ -208,18 +208,18 @@ Alternatively, it is possible to use the `RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS` e
 ```yaml
 build:
   variants:
-    - tag: 15.1
+    - tag: 15.2
       containerfile: Containerfile
       aliases: ["latest"]
       default: true
       args:
-        FREEBSD_RELEASE: "15.1"
+        FREEBSD_RELEASE: "15.2"
         NO_PKGCLEAN: "1"
       cache_dirs: ["pkgcache0:/var/cache/pkg"]
-    - tag: 15.1-management
+    - tag: 15.2-management
       containerfile: Containerfile.management
       args:
-        FREEBSD_RELEASE: "15.1"
+        FREEBSD_RELEASE: "15.2"
         NO_PKGCLEAN: "1"
       cache_dirs: ["pkgcache0:/var/cache/pkg"]
 ```
